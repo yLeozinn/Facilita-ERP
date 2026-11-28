@@ -1,16 +1,6 @@
 import { useState, useEffect } from 'react'
 import { buscarProdutos, deletarProduto, atualizarProduto } from '@/services/produtoActions'
-
-type Product = {
-  id: string 
-  name: string
-  category: string
-  quantity: number
-  expiry: string
-  price: number
-  bgColor: string
-  strokeColor: string
-}
+import type { Product } from '@/types'
 
 function fmt(n: number) {
   return `R$ ${n.toFixed(2).replace('.', ',')}`

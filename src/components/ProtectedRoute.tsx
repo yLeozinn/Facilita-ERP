@@ -9,6 +9,7 @@ import AgendaScreen from '../screens/AgendaScreen'
 import NovoProdutoScreen from '../screens/NovoProdutoScreen'
 import AjustesScreen from '../screens/AjustesScreen'
 import DetalhesContaScreen from '@/screens/DetalhesContaScreen'
+import RelatoriosScreen from '@/screens/RelatoriosScreen'
 
 const TITLES: Record<Screen, string> = {
   estoque: 'Estoque',
@@ -62,17 +63,7 @@ export default function ProtectedRoute() {
             </div>
           )}
           
-          {screen === 'relatorios' && (
-            <div className="flex flex-col items-center justify-center h-full gap-3 text-gray-300 dark:text-gray-600">
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-                <line x1="16" y1="13" x2="8" y2="13" />
-                <line x1="16" y1="17" x2="8" y2="17" />
-              </svg>
-              <p className="text-sm font-medium">Relatórios em breve</p>
-            </div>
-          )}
+          {screen === 'relatorios' && <RelatoriosScreen />}
         </main>
         
         {!isSecondaryScreen && (

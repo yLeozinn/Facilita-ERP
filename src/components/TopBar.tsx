@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { apiFetch, encerrarSessao } from '@/services/api';
 
 interface TopBarProps {
   title: string;
@@ -13,15 +14,8 @@ export default function TopBar({ title, onNavigate, showExitButton = false, onEx
 
   useEffect(() => {
     const carregarPerfil = async () => {
-      const token = localStorage.getItem('token');
-      if (!token) return;
-
       try {
-        const response = await fetch('http://localhost:8080/api/usuarios/me', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        const response = await apiFetch('/api/usuarios/me');
         if (response.ok) {
           const data = await response.json();
           setUsuario(data);
@@ -42,8 +36,7 @@ export default function TopBar({ title, onNavigate, showExitButton = false, onEx
   };
 
   const handleLogoff = () => {
-    localStorage.removeItem('token');
-    window.location.href = '/login'; 
+    encerrarSessao();
   };
 
   const mostrarDetalhes = () => {
@@ -63,9 +56,9 @@ export default function TopBar({ title, onNavigate, showExitButton = false, onEx
           className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-gray-700 dark:text-gray-200"
         >
           <svg width="20" height="14" viewBox="0 0 20 14" fill="none">
-            <line x1="0" y1="1" x2="20" y2="1" stroke="#374151" strokeWidth="2" strokeLinecap="round" />
-            <line x1="0" y1="7" x2="20" y2="7" stroke="#374151" strokeWidth="2" strokeLinecap="round" />
-            <line x1="0" y1="13" x2="20" y2="13" stroke="#374151" strokeWidth="2" strokeLinecap="round" />
+            <line x1="0" y1="1" x2="20" y2="1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <line x1="0" y1="7" x2="20" y2="7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <line x1="0" y1="13" x2="20" y2="13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </button>
 

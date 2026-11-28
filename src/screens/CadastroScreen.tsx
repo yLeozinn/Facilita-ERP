@@ -8,7 +8,6 @@ export default function CadastroScreen() {
   const [sucesso, setSucesso] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
-  // Estados para as senhas e controle do "olhinho"
   const [senha, setSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -18,7 +17,8 @@ export default function CadastroScreen() {
     rua: '', bairro: '', cidade: '', uf: ''
   });
 
-  // Validação em tempo real: só avisa se o usuário já começou a digitar a confirmação
+  // validação em tempo real
+  // só avisa se o usuário ja começou a digitar a confirmação
   const senhasNaoConferem = confirmarSenha.length > 0 && senha !== confirmarSenha;
 
   const buscarCep = async (cepBuscado: string) => {
@@ -47,7 +47,7 @@ export default function CadastroScreen() {
     setSucesso(null);
 
     const payload = Object.fromEntries(formData.entries());
-    delete payload.confirmarSenha; // Remove o campo duplicado antes de enviar ao Spring Boot
+    delete payload.confirmarSenha; // remove o campo duplicado antes de enviar ao spring boot
 
     try {
       await cadastrarUser(payload);
@@ -161,7 +161,7 @@ export default function CadastroScreen() {
             
             <div className="flex gap-3">
               <div className="w-1/3"><label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 pl-1">CEP</label><input type="text" name="cep" required onBlur={(e) => buscarCep(e.target.value)} className="w-full h-11 px-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-800 dark:text-gray-100" /></div>
-              <div className="w-2/3"><label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 pl-1">Rua / Logradouro</label><input type="text" name="rua" required value={endereco.rua} onChange={e => setEndereco({...endereco, rua: e.target.value})} className="w-full h-11 px-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-800 dark:text-gray-100" /></div>
+              <div className="w-2/3"><label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 pl-1">Rua</label><input type="text" name="rua" required value={endereco.rua} onChange={e => setEndereco({...endereco, rua: e.target.value})} className="w-full h-11 px-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-800 dark:text-gray-100" /></div>
             </div>
             <div className="flex gap-3">
               <div className="w-1/3"><label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1 pl-1">Número</label><input type="text" name="numero" required className="w-full h-11 px-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-800 dark:text-gray-100" /></div>

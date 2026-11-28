@@ -1,16 +1,7 @@
 import { useState, useEffect } from 'react'
 import { buscarProdutos, realizarVendaNoBanco } from '@/services/produtoActions'
+import type { Product } from '@/types'
 
-type Product = {
-   id: string;
-   name: string; 
-   price: number; 
-   category: string;
-   quantity: number;
-   expiry: string;
-   bgColor: string;
-   strokeColor: string;
-}
 type CartItem = Product & { cartQty: number }
 type PayMethod = 'credito' | 'debito' | 'dinheiro'
 
@@ -49,48 +40,60 @@ export default function PontoDeVendaScreen() {
     p.name.toLowerCase().includes(search.toLowerCase())
   )
 
+  // alert fora do updater do setState: dentro dele o StrictMode o executa duas vezes em dev
   const addItem = (product: Product) => {
-    setCart((prev) => {
-      const found = prev.find((x) => x.id === product.id)
-      if (found){
-        if (found.cartQty >= product.quantity){
-          alert(`Atenção: Você só tem ${product.quantity} unidades de "${product.name}" no estoque.`);
-          return prev;
-        } 
-        return prev.map((x) => (x.id === product.id ? { ...x, cartQty: x.cartQty + 1 } : x))
+    const found = cart.find((x) => x.id === product.id)
+    if (found) {
+      if (found.cartQty >= product.quantity) {
+        alert(`Atenção: Você só tem ${product.quantity} unidades de "${product.name}" no estoque.`)
+        return
       }
-      return [...prev, { ...product, cartQty: 1 }]
-    })
+      setCart(cart.map((x) => (x.id === product.id ? { ...x, cartQty: x.cartQty + 1 } : x)))
+      return
+    }
+    if (product.quantity <= 0) {
+      alert(`"${product.name}" está sem estoque.`)
+      return
+    }
+    setCart([...cart, { ...product, cartQty: 1 }])
   }
 
   const changeQty = (id: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((x) => {
-          if (x.id === id) {
-            const newQty = x.cartQty + delta;
-            if (newQty > x.quantity) {
-              alert(`Estoque insuficiente! Máximo de ${x.quantity} unidades disponíveis.`);
-              return x;
-            }
-            return { ...x, cartQty: newQty};
-          }
-          return x;
-        })
-        .filter((x) => x.cartQty > 0)
+    const item = cart.find((x) => x.id === id)
+    if (!item) return
+    const newQty = item.cartQty + delta
+    if (newQty > item.quantity) {
+      alert(`Estoque insuficiente! Máximo de ${item.quantity} unidades disponíveis.`)
+      return
+    }
+    setCart(
+      newQty <= 0
+        ? cart.filter((x) => x.id !== id)
+        : cart.map((x) => (x.id === id ? { ...x, cartQty: newQty } : x))
     )
   }
 
-const finalizarVenda = async () => {
+    const subtotal = cart.reduce((s, x) => s + x.price * x.cartQty, 0)
+    const discPerc = Math.min(100, Math.max(0, parseFloat(discount.replace(',', '.')) || 0))
+    const discValue = subtotal * (discPerc / 100)
+    const total = Math.max(0, subtotal - discValue)
+    const totalItems = cart.reduce((s, x) => s + x.cartQty, 0)
+    
+  const finalizarVenda = async () => {
     if (cart.length === 0) return;
 
     // reserva apenas os dados essenciais (id e quantidade comprada) para o backend
-    const itensParaAbater = cart.map(item => ({
-      id: item.id,
-      cartQty: item.cartQty
-    }));
+    const payload = {
+      total: total,
+      desconto: discPerc,
+      metodoPagamento: payMethod,
+      itens: cart.map(item => ({
+        id: item.id,
+        cartQty: item.cartQty
+      }))
+    };
 
-    const sucesso = await realizarVendaNoBanco(itensParaAbater);
+    const sucesso = await realizarVendaNoBanco(payload);
 
     if (sucesso) {
       // atualiza o estoque localmente na tela para refletir os novos valores
@@ -108,12 +111,6 @@ const finalizarVenda = async () => {
       alert('Erro ao registrar a venda no servidor. Verifique o estoque.');
     }
   }
-
-  const subtotal = cart.reduce((s, x) => s + x.price * x.cartQty, 0)
-  const discPerc = parseFloat(discount.replace(',', '.')) || 0
-  const discValue = subtotal * (discPerc / 100)
-  const total = Math.max(0, subtotal - discValue)
-  const totalItems = cart.reduce((s, x) => s + x.cartQty, 0)
 
   if (done) {
     const methodLabel = payMethod === 'credito' ? 'Crédito' : payMethod === 'debito' ? 'Débito' : 'Dinheiro'
@@ -165,7 +162,7 @@ const finalizarVenda = async () => {
         <div className="flex gap-2.5 overflow-x-auto pb-3 snap-x">
           {visible.length === 0 ? (
             <div className="w-full py-4 text-center text-xs text-gray-400 dark:text-gray-500">
-              Nenhum produto em estoque.
+              {isLoading ? 'Carregando produtos...' : 'Nenhum produto em estoque.'}
             </div>
           ) : (
             visible.map((p) => (
@@ -259,7 +256,7 @@ const finalizarVenda = async () => {
 
       {/* Pagamento */}
       <section>
-        <h2 className="text-sm font-bold text-gray-800 mb-3">Pagamento</h2>
+        <h2 className="text-sm font-bold text-gray-800 dark:text-gray-100 mb-3">Pagamento</h2>
 
         <div className="mb-3">
           <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5 block">Desconto (%)</label>
@@ -269,6 +266,7 @@ const finalizarVenda = async () => {
             max="100"
             value={discount}
             onChange={(e) => setDiscount(e.target.value)}
+            onBlur={() => setDiscount(discount === '' ? '' : String(discPerc))}
             placeholder="0"
             className="w-full px-3 py-2.5 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-700 dark:text-gray-200 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
           />

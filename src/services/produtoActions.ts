@@ -1,3 +1,6 @@
+import { apiFetch } from '@/services/api'
+import type { Product } from '../types'
+
 function getCoresCategoria(categoria: string) {
     const categoriaNormal = categoria.toLowerCase();
     let bgColor = '#F3F4F6'
@@ -13,15 +16,24 @@ function getCoresCategoria(categoria: string) {
         bgColor = '#F0FDF4';
         strokeColor = '#22C55E';
     } else if (categoriaNormal.includes('mercearia')) {
-        bgColor = '#FAF5FF'; 
+        bgColor = '#FAF5FF';
         strokeColor = '#A855F7';
     }
 
     return { bgColor, strokeColor };
 }
 
-export async function salvarProduto(estadoAnterior: any, formData: FormData) {
-    
+interface DadosVendaPayload {
+  total: number;
+  desconto: number; // percentual; o backend recalcula o total
+  metodoPagamento: string;
+  itens: {
+    id: string;
+    cartQty: number;
+  }[];
+}
+
+export async function salvarProduto(_estadoAnterior: any, formData: FormData) {
     const nome = String(formData.get('name') || '').trim();
     const categoriaBruta = String(formData.get('category') || '').trim();
     const validade = String(formData.get('expiry') || '');
@@ -31,25 +43,14 @@ export async function salvarProduto(estadoAnterior: any, formData: FormData) {
     const produto = {
         nome: nome,
         categoria: categoriaBruta,
-        dataValidade: validade !== '' ? validade : null, 
+        dataValidade: validade !== '' ? validade : null,
         preco: preco,
         quantidadeEstoque: estoque
     };
 
     try {
-
-        const token = localStorage.getItem('token');
-
-        if (!token) {
-            return { mensagem: 'Usuário não autenticado. Faça login novamente.', sucesso: false };
-        }
-
-        const response = await fetch('http://localhost:8080/api/produtos', {
+        const response = await apiFetch('/api/produtos', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}` 
-            },
             body: JSON.stringify(produto)
         });
 
@@ -64,37 +65,26 @@ export async function salvarProduto(estadoAnterior: any, formData: FormData) {
         console.error('Erro ao salvar produto:', error);
         return { mensagem: error.message || 'Erro de conexão com o servidor.', sucesso: false };
     }
-} 
+}
 
-export async function buscarProdutos() {
+export async function buscarProdutos(): Promise<Product[]> {
     try {
-        const token = localStorage.getItem('token');
-
-        if (!token) {
-            throw new Error('Usuário não autenticado.');
-        }
-
-        const response = await fetch('http://localhost:8080/api/produtos', {
-            method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
-        });
+        const response = await apiFetch('/api/produtos');
 
         if (!response.ok) {
             throw new Error('Falha ao buscar produtos no servidor.');
         }
 
         const produtosBackend = await response.json();
-        
-        // mapeia os dados do BD de volta para o padrão que a EstoqueScreen usa
-        return produtosBackend.map((prod: any) => {
+
+        // mapeia os dados do BD de volta para o padrão que as telas usam
+        return produtosBackend.map((prod: any): Product => {
             const cores = getCoresCategoria(prod.categoria);
             return {
                 id: prod.id,
-                name: prod.nome, 
+                name: prod.nome,
                 category: prod.categoria,
-                expiry: prod.dataValidade || '', 
+                expiry: prod.dataValidade || '',
                 price: prod.preco,
                 quantity: prod.quantidadeEstoque,
                 bgColor: cores.bgColor,
@@ -104,24 +94,13 @@ export async function buscarProdutos() {
 
     } catch (error) {
         console.error('Erro ao buscar produtos:', error);
-        return []; // retorna lista vazia em caso de erro para a tela não quebrar
+        return []; // lista vazia em caso de erro para a tela não quebrar
     }
 }
 
 export async function deletarProduto(id: string) {
     try {
-        const token = localStorage.getItem('token');
-
-        if (!token) {
-            throw new Error('Usuário não autenticado.');
-        }
-
-        const response = await fetch(`http://localhost:8080/api/produtos/${id}`, {
-            method: 'DELETE',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            }
-        });
+        const response = await apiFetch(`/api/produtos/${id}`, { method: 'DELETE' });
 
         if (!response.ok) {
             throw new Error('Falha ao excluir o produto no servidor.');
@@ -134,26 +113,20 @@ export async function deletarProduto(id: string) {
     }
 }
 
-export async function atualizarProduto(id: string, dadosAtualizados: { preco: number, quantidadeAdicional: number, dataValidade: string }) {
+export async function atualizarProduto(
+    id: string,
+    dadosAtualizados: { preco: number, quantidadeAdicional: number, dataValidade: string }
+) {
     try {
-        const token = localStorage.getItem('token');
-
-        if (!token) {
-            throw new Error('Usuário não autenticado.');
-        }
-
+        // o backend SOMA o "quantidadeEstoque" recebido ao estoque atual (quantidade a adicionar)
         const payload = {
             preco: dadosAtualizados.preco,
             quantidadeEstoque: dadosAtualizados.quantidadeAdicional,
             dataValidade: dadosAtualizados.dataValidade !== '' ? dadosAtualizados.dataValidade : null
         };
 
-        const response = await fetch(`http://localhost:8080/api/produtos/${id}`, {
+        const response = await apiFetch(`/api/produtos/${id}`, {
             method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
             body: JSON.stringify(payload)
         });
 
@@ -168,30 +141,22 @@ export async function atualizarProduto(id: string, dadosAtualizados: { preco: nu
     }
 }
 
-export async function realizarVendaNoBanco(cartItems: { id: string, cartQty: number }[]) {
-        try {
-            const token = localStorage.getItem('token');
+export async function realizarVendaNoBanco(payload: DadosVendaPayload): Promise<boolean> {
+    try {
+        const response = await apiFetch('/api/produtos/venda', {
+            method: 'PATCH',
+            body: JSON.stringify(payload)
+        });
 
-            if(!token) throw new Error('Usuário não autenticado.');
-
-            const response = await fetch('http://localhost:8080/api/produtos/venda', {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(cartItems)
-            });
-
-            if(!response.ok){
-                const erroTxt = await response.text();
-                throw new Error(erroTxt || 'Falha ao processar venda no servidor');
-            }
-
-            return true
-
-        } catch (error) {
-            console.error('Erro ao finalizar venda:', error);
+        if (response.ok) {
+            return true;
+        } else {
+            const errorMsg = await response.text();
+            console.error('Erro na venda:', errorMsg);
             return false;
         }
+    } catch (error) {
+        console.error('Erro ao conectar com o backend:', error);
+        return false;
     }
+}

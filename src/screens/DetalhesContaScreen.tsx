@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { apiFetch } from '@/services/api';
 
 interface UsuarioData {
   nome: string;
@@ -15,24 +16,14 @@ interface UsuarioData {
   numero: string;
 }
 
-export default function DetalhesContaScreen({ onNavigate }: { onNavigate: (screen: string) => void }) {
+export default function DetalhesContaScreen(_props: { onNavigate?: (screen: string) => void }) {
   const [usuario, setUsuario] = useState<UsuarioData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const carregarPerfil = async () => {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        onNavigate('login');
-        return;
-      }
-
       try {
-        const response = await fetch('http://localhost:8080/api/usuarios/me', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        const response = await apiFetch('/api/usuarios/me');
 
         if (response.ok) {
           const data = await response.json();
@@ -44,9 +35,9 @@ export default function DetalhesContaScreen({ onNavigate }: { onNavigate: (scree
         setIsLoading(false);
       }
     };
-    
+
     carregarPerfil();
-  }, [onNavigate]);
+  }, []);
 
   const inicialNome = usuario?.nome ? usuario.nome.charAt(0).toUpperCase() : '-';
 
